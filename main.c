@@ -130,8 +130,19 @@ void add_lory(server_state_t* state, int x, int y, int rt, int r, int o) {
 void init_game_structures(server_state_t* state) {
         // Add some test cities
         add_city(state, 5, 5, 100, 1, 1, 10);
+
         add_city(state, 10, 10, 80, 2, 2, 8);
+	
         add_city(state, 15, 15, 120, 1, 1, 12);
+	
+	add_city(state, 1, 5, 100, 1, 1, 10);
+
+        add_city(state, 2, 10, 80, 2, 2, 8);
+	
+        add_city(state, 3, 15, 120, 1, 1, 12);
+
+	
+
 }
 
 // ==================== NETWORK FUNCTIONS ====================
@@ -163,6 +174,7 @@ void send_game_state(server_state_t* state, int socket) {
                               state->cities[i].p, state->cities[i].o,
                               state->cities[i].rt, state->cities[i].r);
                 send(socket, buffer, len, 0);
+		usleep(1000);
         }
         pthread_mutex_unlock(&state->cities_mutex);
         
@@ -173,6 +185,7 @@ void send_game_state(server_state_t* state, int socket) {
                               state->armies[i].x, state->armies[i].y,     
                               state->armies[i].s, state->armies[i].o);
                 send(socket, buffer, len, 0);
+		usleep(1000);
         }
         pthread_mutex_unlock(&state->armies_mutex);
 
@@ -186,6 +199,7 @@ void send_game_state(server_state_t* state, int socket) {
 				state->lories[i].r,
 				state->lories[i].o);
 		send(socket, buffer, len, 0);
+		usleep(1000);
 	}
 	pthread_mutex_unlock(&state->lories_mutex);
 
@@ -222,6 +236,20 @@ void remove_client(server_state_t* state, int socket) {
         pthread_mutex_unlock(&state->clients_mutex);
 }
 
+// ==================== GAME LOGIC ========================
+
+int check_for_city(server_state_t* state, int x, int y){
+	// no thread lock since this is only to check 
+	for (int i = 0; i < state->city_count; i++) {
+		if (x == state->cities[i].x && y == state->cities[i].y) {
+			return 1;
+		}
+	}
+	
+	return 0;
+}
+	
+
 // ==================== CLIENT HANDLER ====================
 void* client_handler(void* arg) {
         client_thread_arg_t* client_arg = (client_thread_arg_t*)arg;
@@ -235,10 +263,16 @@ void* client_handler(void* arg) {
         printf("Client connected: %d\n", socket);
         
         // Send initial game state
-        send_game_state(state, socket);
+	sleep(2); //wait for init_structure function to finish
+	send_game_state(state, socket);
         
         while ((read_size = recv(socket, buffer, BUFFER_SIZE, 0))) {
                 if (read_size <= 0) break;
+		
+		
+		
+	
+	
                 
                 buffer[read_size] = '\0';
                 printf("Received from %d: %s\n", socket, buffer);
@@ -247,6 +281,13 @@ void* client_handler(void* arg) {
                 int x, y;
                 if (sscanf(buffer, "CLICK %d %d", &x, &y) == 2) {
                         printf("Client %d clicked at (%d,%d)\n", socket, x, y);
+			
+		
+
+			if(check_for_city(state, x,y)){
+				add_army(state, x+1, y, 1, 0);
+				printf("1\n");
+			}
                         
                         // Create response message
                         char response[BUFFER_SIZE];
