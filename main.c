@@ -13,7 +13,7 @@
 #include <errno.h>
 
 // ==================== CONSTANTS ====================
-#define PORT 8080
+#define PORT 12345
 #define BUFFER_SIZE 1024
 #define MAX_CLIENTS 10
 #define MAX_CITIES 100
@@ -261,7 +261,28 @@ void remove_client(server_state_t* state, int socket) {
 
 // ==================== GAME LOGIC ========================
 
-int check_for_city(server_state_t* state, int x, int y){
+int check_for_lory (server_state_t* state, int x, int y) {
+
+	for (int i = 0; i < state->lory_count; i++) {
+		if (x == state->lories[i].x && y == state->lories[i].y){
+			return 1;
+		}
+	}
+	return 0;
+}
+
+int check_for_army (server_state_t* state, int x, int y) {
+
+	for (int i = 0; i < state->army_count; i++) {
+		if (x == state->armies[i].x && y == state->armies[i].y){
+			return 1;
+		}
+	}
+	return 0;
+}
+
+
+int check_for_city (server_state_t* state, int x, int y){
 	// no thread lock since this is only to check 
 	for (int i = 0; i < state->city_count; i++) {
 		if (x == state->cities[i].x && y == state->cities[i].y) {
