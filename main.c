@@ -141,6 +141,10 @@ void init_game_structures(server_state_t* state) {
 	
         add_city(state, 3, 15, 120, 1, 1, 12);
 
+	add_army(state, 1, 1, 1, 1);
+
+	add_lory(state, 3, 3, 1, 1, 1);
+
 	
 
 }
@@ -205,6 +209,25 @@ void send_game_state(server_state_t* state, int socket) {
 
         // Send end marker
         send(socket, "END_INIT\n", 9, 0);
+}
+
+void send_army_state ( server_state_t* state, int socket) { 
+	char buffer[BUFFER_SIZE];
+        int len;
+	
+	pthread_mutex_lock(&state->armies_mutex);
+        for (int i = 0; i < state->army_count; i++) {
+                len = snprintf(buffer, BUFFER_SIZE, "ARMY %d %d %d %d\n",
+                              state->armies[i].x, state->armies[i].y,     
+                              state->armies[i].s, state->armies[i].o);
+                send(socket, buffer, len, 0);
+		usleep(1000);
+        }
+        pthread_mutex_unlock(&state->armies_mutex);
+
+	send(socket, "END_INIT\n", 9, 0);
+
+
 }
 
 int add_client(server_state_t* state, int socket) {
@@ -284,23 +307,35 @@ void* client_handler(void* arg) {
 			
 		
 
-			if(check_for_city(state, x,y)){
+			if (check_for_city(state, x,y)) {
 				add_army(state, x+1, y, 1, 0);
-				printf("1\n");
+				char army_r[BUFFER_SIZE];
+				snprintf(army_r, sizeof(army_r), "ARMY %d %d %d %d\n", x + 1, y, 1, 0);
+				// Broadcast to all clients (including sender)
+				pthread_mutex_lock(&state->clients_mutex);
+				for (int i = 0; i < MAX_CLIENTS; i++) {
+					if (state->client_sockets[i] != 0) {
+						send(state->client_sockets[i], army_r, strlen(army_r), 0);
+					}
+				}
+				pthread_mutex_unlock(&state->clients_mutex);
+
 			}
                         
-                        // Create response message
-                        char response[BUFFER_SIZE];
-                        snprintf(response, sizeof(response), "SET %d %d\n", x, y);
-                        
-                        // Broadcast to all clients (including sender)
-                        pthread_mutex_lock(&state->clients_mutex);
-                        for (int i = 0; i < MAX_CLIENTS; i++) {
-                                if (state->client_sockets[i] != 0) {
-                                        send(state->client_sockets[i], response, strlen(response), 0);
-                                }
-                        }
-                        pthread_mutex_unlock(&state->clients_mutex);
+			else {
+				// Create response message
+				char response[BUFFER_SIZE];
+				snprintf(response, sizeof(response), "SET %d %d\n", x, y);
+				
+				// Broadcast to all clients (including sender)
+				pthread_mutex_lock(&state->clients_mutex);
+				for (int i = 0; i < MAX_CLIENTS; i++) {
+					if (state->client_sockets[i] != 0) {
+						send(state->client_sockets[i], response, strlen(response), 0);
+					}
+				}
+				pthread_mutex_unlock(&state->clients_mutex);
+			}
                 }
                 
                 memset(buffer, 0, BUFFER_SIZE);
