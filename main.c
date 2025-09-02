@@ -1,8 +1,5 @@
 /* SERVER SIDE */
 
-/* TO DO */
-/*       */
-/*       */
 
 #include <stdio.h>
 #include <stdlib.h>
