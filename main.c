@@ -13,7 +13,7 @@
 #include <errno.h>
 
 // ==================== CONSTANTS ====================
-#define PORT 12345
+#define PORT 8080
 #define BUFFER_SIZE 1024
 #define MAX_CLIENTS 10
 #define MAX_CITIES 100
@@ -130,19 +130,20 @@ void add_lory(server_state_t* state, int x, int y, int rt, int r, int o) {
 void init_game_structures(server_state_t* state) {
         // Add some test cities
         add_city(state, 5, 5, 100, 1, 1, 10);
-
+	usleep(100);
         add_city(state, 10, 10, 80, 2, 2, 8);
 	
+	usleep(100);
         add_city(state, 15, 15, 120, 1, 1, 12);
-	
+		usleep(100);
 	add_city(state, 1, 5, 100, 1, 1, 10);
-
+	usleep(100);
         add_city(state, 2, 10, 80, 2, 2, 8);
-	
+		usleep(100);
         add_city(state, 3, 15, 120, 1, 1, 12);
-
+	usleep(100);
 	add_army(state, 1, 1, 1, 1);
-
+	usleep(100);
 	add_lory(state, 3, 3, 1, 1, 1);
 
 	
@@ -292,6 +293,18 @@ int check_for_city (server_state_t* state, int x, int y){
 	
 	return 0;
 }
+
+int check_for_owner (server_state_t* state, char c, int x, int y, int o) {
+	
+	if ( c == 'A' ) {
+		for (int i = 0; i < state->army_count; i++) {
+			if (state->armies[i].o == o) {
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
 	
 
 // ==================== CLIENT HANDLER ====================
@@ -309,6 +322,8 @@ void* client_handler(void* arg) {
         // Send initial game state
 	sleep(2); //wait for init_structure function to finish
 	send_game_state(state, socket);
+
+	
         
         while ((read_size = recv(socket, buffer, BUFFER_SIZE, 0))) {
                 if (read_size <= 0) break;
@@ -323,9 +338,16 @@ void* client_handler(void* arg) {
                 
                 // Handle click messages
                 int x, y;
+		int tx, ty; //target x and y
+		if (sscanf(buffer, "AMOV %d %d %d %d", &x, &y, &tx, &ty) == 4){
+			//logic for now moving the army from x,y to tx,ty on serverside while updating ALL clients
+			printf("amov test x%d y%d tx%d ty%d\n", x,y,tx,ty); //works
+			move_army(state, x, y, tx, ty);
+		}
                 if (sscanf(buffer, "CLICK %d %d", &x, &y) == 2) {
                         printf("Client %d clicked at (%d,%d)\n", socket, x, y);
 			
+		
 		
 
 			if (check_for_city(state, x,y)) {
@@ -341,6 +363,20 @@ void* client_handler(void* arg) {
 				}
 				pthread_mutex_unlock(&state->clients_mutex);
 
+			}
+
+			if (check_for_army(state, x, y)) {
+				int o = 1; // 0 is for testing, no player can have it
+					   // 1 is for tesdting, no player can have it
+				if (check_for_owner(state, 'A', x, y, o)) {
+					//so the player does own the army
+					
+
+
+				}
+				else {
+					//the player doesnt own the army 
+				}
 			}
                         
 			else {
