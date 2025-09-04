@@ -19,6 +19,7 @@
 #define MAX_CITIES 100
 #define MAX_ARMIES 100
 #define MAX_LORIES 100
+#define TICK_RATE 1000 // 1000ms
 
 // ==================== DATA STRUCTURES ====================
 typedef struct { 
@@ -35,6 +36,10 @@ typedef struct {
 	int y;
 	int s;
 	int o;
+	int tx;
+	int ty;
+	int m; // should be moving flag. 0 is stationed, 1 is moving
+	
 } army_t;
 
 typedef struct {
@@ -109,6 +114,10 @@ void add_army(server_state_t* state, int x, int y, int s, int o) {
 		state->armies[state->army_count].y = y;
 		state->armies[state->army_count].o = o;
 		state->armies[state->army_count].s = s;
+
+		state->armies[state->army_count].m = 0;
+		state->armies[state->army_count].tx = -1;
+		state->armies[state->army_count].ty = -1;
 		state->army_count++;
 	}
 	pthread_mutex_unlock(&state->armies_mutex);
@@ -305,6 +314,35 @@ int check_for_owner (server_state_t* state, char c, int x, int y, int o) {
 	}
 	return 0;
 }
+
+int move_army (server_state_t* state, int x, int y, int tx, int ty) {
+	
+	for (int i = 0; i < state->army_count; i++) {
+		if (x == state->armies[i].x && y == state->armies[i].y) {
+			state->armies[i].m = 1;
+			state->armies[i].tx = tx;
+			state->armies[i].ty = ty;
+
+			return 1;
+		}
+	}
+	return 0;
+}
+
+int update_armies (server_state_t* state){
+	for( int i = 0; i < state->army_count; i++) {
+		if ( state->armies[i].m > 0 ) {
+			if ( state->armies[i].tx > state->armies[i].x ) {
+				state->armies[i].x++;
+			}
+
+			else if ( state->armies[i].tx < state->armies[i].x ) {
+				state->armies[i].x--;
+			}
+		}
+	}
+	return 0;
+}
 	
 
 // ==================== CLIENT HANDLER ====================
@@ -461,6 +499,8 @@ void run_server_loop(int server_fd, server_state_t* state) {
         while (1) {
                 int new_socket;
                 pthread_t thread_id;
+
+		update_armies(state); //
                 
                 // Accept new connection
                 if ((new_socket = accept(server_fd, (struct sockaddr*)&address, (socklen_t*)&addrlen)) < 0) {
